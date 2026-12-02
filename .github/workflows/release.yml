@@ -41,6 +41,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run regression tests
+        run: npm test
+
+      - name: Run lint
+        run: npm run lint
+
       - name: Provision updater feed + pubkey (no secrets committed)
         # Injects the real feed URL + public key into the workspace copy of
         # tauri.conf.json only. Fails on placeholder/example hosts or
