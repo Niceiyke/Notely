@@ -20,7 +20,10 @@
         "resizable": true
       }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": "default-src 'self' customprotocol:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; font-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost https://updates.notely.example.com; object-src 'none'; base-uri 'self'; form-action 'self'",
+      "devCsp": "default-src 'self' customprotocol:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; font-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost https://updates.notely.example.com; object-src 'none'; base-uri 'self'; form-action 'self'"
+    }
   },
   "bundle": {
     "active": true,
@@ -35,5 +38,14 @@
     "category": "Productivity",
     "shortDescription": "A focused personal text editor",
     "longDescription": "Notely is a lightweight personal text editor."
+  },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "endpoints": [
+        "https://updates.notely.example.com/{{target}}/{{current_version}}"
+      ],
+      "pubkey": "TAURI_UPDATER_PUBKEY_PLACEHOLDER"
+    }
   }
 }

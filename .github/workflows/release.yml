@@ -1,0 +1,94 @@
+name: Release Notely (signed)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Provision updater feed + pubkey (no secrets committed)
+        # Injects the real feed URL + public key into the workspace copy of
+        # tauri.conf.json only. Fails on placeholder/example hosts or
+        # non-HTTPS endpoints. Secrets stay in CI; nothing is committed.
+        run: node scripts/provision-updater.mjs --check
+        env:
+          NOTELY_UPDATER_FEED_URL: ${{ vars.NOTELY_UPDATER_FEED_URL }}
+          NOTELY_UPDATER_PUBKEY: ${{ secrets.NOTELY_UPDATER_PUBKEY }}
+
+      - name: Provision updater feed + pubkey (write workspace copy)
+        run: node scripts/provision-updater.mjs
+        env:
+          NOTELY_UPDATER_FEED_URL: ${{ vars.NOTELY_UPDATER_FEED_URL }}
+          NOTELY_UPDATER_PUBKEY: ${{ secrets.NOTELY_UPDATER_PUBKEY }}
+
+      - name: Verify provisioned updater config
+        run: node scripts/provision-updater.mjs --check
+        env:
+          NOTELY_UPDATER_FEED_URL: ${{ vars.NOTELY_UPDATER_FEED_URL }}
+          NOTELY_UPDATER_PUBKEY: ${{ secrets.NOTELY_UPDATER_PUBKEY }}
+
+      - name: Build signed Tauri release
+        # Signing keys come only from CI secrets placeholders.
+        # No private key material is stored in this repository.
+        run: npx tauri build --target ${{ matrix.target }}
+        env:
+          CI: true
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Assert signed updater artifacts (.sig)
+        # Native signed-build proof: versioned bundles must include updater
+        # signature sidecars; a build without .sig files fails here.
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t sigs < <(find "src-tauri/target/${{ matrix.target }}/release/bundle" -type f -name '*.sig' | head -n 20)
+          echo "found ${#sigs[@]} .sig artifact(s) for ${{ matrix.target }}"
+          printf '%s\n' "${sigs[@]}"
+          test "${#sigs[@]}" -ge 1
+
+      - name: Upload versioned release artifacts
+        # The signed bundles (including updater .sig files) feed the
+        # update endpoint configured in src-tauri/tauri.conf.json.
+        uses: actions/upload-artifact@v4
+        with:
+          name: notely-${{ matrix.target }}-${{ github.ref_name }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/**/*
+            src-tauri/target/${{ matrix.target }}/release/bundle/**/*.sig

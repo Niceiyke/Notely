@@ -9,4 +9,16 @@ export const supabase: SupabaseClient | null = supabaseConfigured
   : null
 
 export type CloudGroup = { id: string; name: string; updated_at: string }
-export type CloudDocument = { id: string; group_id: string; name: string; content: string; updated_at: string }
+export type CloudDocument = {
+  id: string
+  group_id: string
+  name: string
+  content: string
+  updated_at: string
+  /** Optimistic-concurrency counter. Absent on rows written before the Phase 3 migration. */
+  version?: number | null
+  /** Tombstone marker: non-null means deleted in the cloud. Absent before migration. */
+  deleted_at?: string | null
+}
+
+export const CLOUD_DOCUMENT_COLUMNS = 'id,group_id,name,content,updated_at,version,deleted_at'

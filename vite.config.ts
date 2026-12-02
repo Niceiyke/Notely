@@ -10,4 +10,17 @@ export default defineConfig({
       ignored: ['**/src-tauri/**'],
     },
   },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        // Keep the lazily-loaded Prettier formatter (dynamic import in
+        // src/editor/formatter.ts) in its own chunk so the initial bundle
+        // stays lean; static imports never pull prettier into main.
+        manualChunks: {
+          prettier: ['prettier/standalone'],
+        },
+      },
+    },
+  },
 })
